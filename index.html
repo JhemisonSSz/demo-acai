@@ -179,6 +179,11 @@ textarea.input{min-height:78px;resize:vertical}
 .timeline li.now .tdot{box-shadow:0 0 0 5px var(--acai-100)}
 .timeline b{display:block;font-size:15px}
 .timeline span{font-size:13px;color:var(--ink-2)}
+.timeline .sent{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12.5px;font-weight:700;color:var(--leaf)}
+.timeline .sent svg{width:14px;height:14px;flex:none}
+.wa-list{display:grid;gap:8px}
+.wa-list .bubble:last-child{animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .timeline time{font-size:13px;font-weight:800;color:var(--ink-3)}
 .timeline li.todo b{color:var(--ink-3)}
 .pix{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:center}
@@ -315,6 +320,7 @@ textarea.input{min-height:78px;resize:vertical}
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     moto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M8.5 17h6l3-6h-4l-2-4H9M14.5 11l-3 6"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    waSent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12.5l4.5 4.5L14.5 8.5M10.5 16l1 1L22 8.5"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   };
   const logo = cls => `<div class="${cls}" aria-hidden="true">Açaí</div>`;
@@ -565,13 +571,36 @@ textarea.input{min-height:78px;resize:vertical}
     return L.join('\n');
   }
 
+  function clientMsgs(o) {
+    const first = esc(o.checkout.nome.trim().split(/\s+/)[0] || 'cliente');
+    const ret = o.checkout.mode === 'retirada';
+    const pago = o.checkout.pag === 'pix' ? ', já pago no Pix' : '';
+    return [
+      `Olá, ${first}! Recebemos seu pedido <b>#${o.num}</b> (${fmt(o.total)}${pago}). Já vamos começar a preparar.`,
+      'Seu açaí está <b>sendo preparado</b> agora.',
+      ret ? 'Seu pedido está <b>pronto para retirar</b> no balcão: Rua Exemplo, 100 · Centro.' : 'Seu pedido <b>saiu para entrega</b> e chega em poucos minutos.',
+      ret ? 'Pedido <b>retirado</b>. Obrigado e bom açaí!' : 'Pedido <b>entregue</b>. Obrigado e bom açaí!',
+    ];
+  }
+  function clientChat(o) {
+    const first = esc(o.checkout.nome.trim().split(/\s+/)[0] || 'cliente');
+    const msgs = clientMsgs(o).slice(0, o.status + 1);
+    return `<h2 class="sec-title">No WhatsApp do cliente</h2>
+      <div class="wa">
+        <div class="wa-head">${logo('av')}<div>Açaí<small>mensagens automáticas · celular de ${first}</small></div></div>
+        <div class="wa-body wa-list" aria-live="polite">${msgs.map((m, i) => `<div class="bubble">${m}<span class="when">${hhmm(new Date(o.at.getTime() + STATUS[i].min * 60000))}</span></div>`).join('')}</div>
+      </div>
+      <p class="caption">Mensagens de exemplo: nada é enviado de verdade nesta demonstração.</p>`;
+  }
+
   function scrDone() {
     const o = state.order, st = o.status;
     const steps = STATUS.map((x, i) => {
       if (o.checkout.mode === 'retirada' && i === 2) x = { ...x, n: 'Pronto para retirar', d: 'Pode vir buscar no balcão' };
       const cls = i < st ? 'done' : i === st ? 'now' : 'todo';
       const t = i <= st ? `<time>${hhmm(new Date(o.at.getTime() + x.min * 60000))}</time>` : '<span></span>';
-      return `<li class="${cls}"><span class="tdot">${I.check}</span><div><b>${x.n}</b><span>${x.d}</span></div>${t}</li>`;
+      const sent = i <= st ? `<span class="sent">${I.waSent}Aviso enviado ao WhatsApp do cliente</span>` : '';
+      return `<li class="${cls}"><span class="tdot">${I.check}</span><div><b>${x.n}</b><span>${x.d}</span>${sent}</div>${t}</li>`;
     }).join('');
     const pix = o.checkout.pag === 'pix' ? `
       <div class="box"><h2>Pague com Pix</h2>
@@ -591,8 +620,9 @@ textarea.input{min-height:78px;resize:vertical}
         <div class="box"><h2>Acompanhe seu pedido</h2>
           <ol class="timeline">${steps}</ol>
           ${st < STATUS.length - 1 ? `<button class="fillbtn" style="margin-top:16px" data-a="nextStatus">Simular próximo status (a loja atualiza pelo painel)</button>` : ''}
-          <p class="caption">A cada mudança, o cliente recebe um aviso no WhatsApp.</p>
+          <p class="caption">A cada mudança feita no painel da loja, o cliente recebe uma mensagem automática no WhatsApp.</p>
         </div>
+        ${clientChat(o)}
         ${pix}
         <h2 class="sec-title">Assim o pedido chega no WhatsApp da loja</h2>
         <div class="wa">
@@ -730,7 +760,7 @@ textarea.input{min-height:78px;resize:vertical}
         nav('done', 0, true);
       }, 700);
     },
-    nextStatus() { if (state.order.status < STATUS.length - 1) { state.order.status++; toast('Cliente avisado no WhatsApp'); render(false); } },
+    nextStatus() { if (state.order.status < STATUS.length - 1) { state.order.status++; toast('Aviso enviado ao WhatsApp do cliente'); render(false); } },
     copyPix() {
       const code = '00020126580014BR.GOV.BCB.PIX-EXEMPLO-DEMONSTRACAO';
       (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('Código Pix de exemplo copiado'), () => toast('Código Pix de exemplo'));
