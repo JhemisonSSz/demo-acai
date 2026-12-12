@@ -204,6 +204,33 @@ textarea.input{min-height:78px;resize:vertical}
 .toast-act{color:var(--banana);font-weight:800;min-height:36px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+/* Cartão de instalar o app (PWA) */
+.install{position:relative;margin:20px 14px 0;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px;border-radius:18px;background:#fff;border:1.5px solid var(--acai-200)}
+.install .appicon{width:52px;height:52px;border-radius:14px;background:var(--acai-800);display:grid;place-items:center;overflow:hidden;grid-row:span 2}
+.install .appicon svg{width:34px;height:40px}
+.install h2{margin:0;padding-right:40px;font-size:16px;font-weight:800}
+.install p{margin:0;padding-right:40px;font-size:13.5px;color:var(--ink-2)}
+.install .acts{grid-column:2;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.btn.sm{padding:10px 16px;font-size:14.5px;min-height:44px;border-radius:12px}
+.xbtn{position:absolute;top:4px;right:4px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink-3);font-size:22px;line-height:1}
+.xbtn:hover{background:var(--acai-50)}
+.install.done{border-color:var(--leaf);background:var(--leaf-bg)}
+.install .tag{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;color:var(--acai-700);background:var(--acai-50);border:1px solid var(--acai-200);padding:3px 9px;border-radius:999px}
+/* Janela de instalação simulada */
+.scrim{position:fixed;inset:0;background:rgba(29,9,36,.55);z-index:50;animation:fadeIn .2s ease-out}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(460px,100%);background:#fff;border-radius:22px 22px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));z-index:51;animation:sheetUp .26s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px -10px rgba(29,9,36,.4)}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+.sheet-app{display:flex;gap:14px;align-items:center}
+.sheet-app .appicon{width:56px;height:56px;border-radius:15px;background:var(--acai-800);display:grid;place-items:center;flex:none}
+.sheet-app .appicon svg{width:36px;height:42px}
+.sheet-app b{display:block;font-size:18px;font-weight:800}
+.sheet-app span{font-size:13.5px;color:var(--ink-2)}
+.sheet p{margin:14px 0 0;font-size:15px;color:var(--ink-2)}
+.sheet .sheet-note{font-size:13.5px;font-weight:700;color:var(--acai-700);background:var(--acai-50);padding:10px 12px;border-radius:12px}
+.sheet-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+@keyframes sheetUp{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
 /* Estados de toque, números e transições (ui-ux-pro-max) */
 .opt,.add,.cartbtn,.back,.seg button,.qty button,.fillbtn,.errlink{transition:background .15s,border-color .15s,transform .12s}
 .opt:active,.add:active,.cartbtn:active,.back:active,.fillbtn:active{transform:scale(.97)}
@@ -276,7 +303,8 @@ textarea.input{min-height:78px;resize:vertical}
 
   /* ---------- Estado ---------- */
   const blankCheckout = () => ({ mode: 'entrega', nome: '', tel: '', rua: '', bairro: '', ref: '', pag: 'pix', troco: '' });
-  const state = { screen: 'home', cart: [], builder: null, step: 0, checkout: blankCheckout(), errors: {}, order: null, seq: 426 };
+  const state = { screen: 'home', cart: [], builder: null, step: 0, checkout: blankCheckout(), errors: {}, order: null, seq: 426,
+    install: { open: false, done: false, hidden: false } };
 
   /* ---------- Utilidades ---------- */
   const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -346,6 +374,38 @@ textarea.input{min-height:78px;resize:vertical}
   }
 
   /* ---------- Telas ---------- */
+  /* ---------- Instalar como app: SIMULAÇÃO (nada é instalado na demo) ---------- */
+  function installCard() {
+    const i = state.install;
+    if (i.hidden) return '';
+    if (i.done) {
+      return `<section class="install done" aria-labelledby="inst-t">
+        <div class="appicon" aria-hidden="true">${cupArt('banana', 34, 40)}</div>
+        <h2 id="inst-t">Assim ficaria no celular</h2>
+        <p>Na versão final, o ícone do Açaí iria para a tela inicial e o cardápio abriria como um aplicativo.</p>
+        <div class="acts"><span class="tag">Demonstração: nada foi instalado</span></div>
+        <button class="xbtn" data-a="installHide" aria-label="Fechar">×</button>
+      </section>`;
+    }
+    return `<section class="install" aria-labelledby="inst-t">
+      <div class="appicon" aria-hidden="true">${cupArt('banana', 34, 40)}</div>
+      <h2 id="inst-t">Instale o app</h2>
+      <p>Peça com um toque, direto da tela inicial do celular.</p>
+      <div class="acts"><button class="btn sm" data-a="installOpen">Instalar app</button></div>
+      <button class="xbtn" data-a="installHide" aria-label="Agora não">×</button>
+    </section>`;
+  }
+  function installSheet() {
+    return `<div class="scrim" data-a="installCancel"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t" aria-describedby="sheet-d">
+        <div class="grab" aria-hidden="true"></div>
+        <div class="sheet-app"><div class="appicon" aria-hidden="true">${cupArt('banana', 36, 42)}</div><div><b id="sheet-t">Instalar o app?</b><span>Açaí · cardápio digital</span></div></div>
+        <p id="sheet-d">O ícone vai para a tela inicial e o cardápio abre em tela cheia, como um aplicativo.</p>
+        <p class="sheet-note">Simulação: nesta demonstração nada é instalado no celular.</p>
+        <div class="sheet-acts"><button class="btn ghost" data-a="installCancel">Cancelar</button><button class="btn" data-a="installConfirm" id="sheet-ok">Instalar</button></div>
+      </div>`;
+  }
+
   function scrHome() {
     const ready = READY.map(r => `
       <div class="row">
@@ -381,6 +441,7 @@ textarea.input{min-height:78px;resize:vertical}
           <button class="btn" data-a="startBuilder">Montar agora</button>
         </div>
       </section>
+      ${installCard()}
       <div class="wrap">
         <h2 class="sec-title">Prontos para pedir</h2>
         <div class="list">${ready}</div>
@@ -391,7 +452,8 @@ textarea.input{min-height:78px;resize:vertical}
       ${state.cart.length ? `
       <div class="bar"><button class="cartbtn" data-a="go" data-v="cart" aria-label="Ver pedido: ${count()} ${count() === 1 ? 'item' : 'itens'}, ${fmt(subtotal())}">
         <span><span class="badge">${count()}</span>Ver pedido</span><span>${fmt(subtotal())}</span>
-      </button></div>` : ''}`;
+      </button></div>` : ''}
+      ${state.install.open ? installSheet() : ''}`;
   }
 
   function opt({ action, value, checked, label, sub = '', price = '', multi = false, disabled = false, freeTag = false }) {
@@ -587,10 +649,10 @@ textarea.input{min-height:78px;resize:vertical}
     const msgs = clientMsgs(o).slice(0, o.status + 1);
     return `<h2 class="sec-title">No WhatsApp do cliente</h2>
       <div class="wa">
-        <div class="wa-head">${logo('av')}<div>Açaí<small>mensagens automáticas · celular de ${first}</small></div></div>
+        <div class="wa-head">${logo('av')}<div>Açaí<small>avisos da loja · celular de ${first}</small></div></div>
         <div class="wa-body wa-list" aria-live="polite">${msgs.map((m, i) => `<div class="bubble">${m}<span class="when">${hhmm(new Date(o.at.getTime() + STATUS[i].min * 60000))}</span></div>`).join('')}</div>
       </div>
-      <p class="caption">Mensagens de exemplo: nada é enviado de verdade nesta demonstração.</p>`;
+      <p class="caption">Cada aviso sai com um toque da loja, sem custo de envio. Nesta demonstração nada é enviado de verdade.</p>`;
   }
 
   function scrDone() {
@@ -619,8 +681,8 @@ textarea.input{min-height:78px;resize:vertical}
       <div class="wrap">
         <div class="box"><h2>Acompanhe seu pedido</h2>
           <ol class="timeline">${steps}</ol>
-          ${st < STATUS.length - 1 ? `<button class="fillbtn" style="margin-top:16px" data-a="nextStatus">Simular próximo status (a loja atualiza pelo painel)</button>` : ''}
-          <p class="caption">A cada mudança feita no painel da loja, o cliente recebe uma mensagem automática no WhatsApp.</p>
+          ${st < STATUS.length - 1 ? `<button class="fillbtn" style="margin-top:16px" data-a="nextStatus">Simular próximo status (a loja toca em “Avisar cliente”)</button>` : ''}
+          <p class="caption">A cada mudança de status, a loja toca em “Avisar cliente” no painel: o WhatsApp abre com a mensagem pronta e é só enviar.</p>
         </div>
         ${clientChat(o)}
         ${pix}
@@ -765,6 +827,25 @@ textarea.input{min-height:78px;resize:vertical}
       const code = '00020126580014BR.GOV.BCB.PIX-EXEMPLO-DEMONSTRACAO';
       (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('Código Pix de exemplo copiado'), () => toast('Código Pix de exemplo'));
     },
+    installOpen() {
+      state.install.open = true;
+      document.body.style.overflow = 'hidden';
+      render(false, '', false);
+      const ok = document.getElementById('sheet-ok'); if (ok) ok.focus();
+    },
+    installCancel() {
+      state.install.open = false;
+      document.body.style.overflow = '';
+      render(false, '', false);
+      const b = root.querySelector('[data-a="installOpen"]'); if (b) b.focus();
+    },
+    installConfirm() {
+      state.install.open = false; state.install.done = true;
+      document.body.style.overflow = '';
+      render(false, '', false);
+      toast('Simulação: nada foi instalado');
+    },
+    installHide() { state.install.hidden = true; render(false, '', false); },
     newOrder() { state.cart = []; state.checkout = blankCheckout(); state.order = null; nav('home'); },
   };
 
@@ -783,6 +864,10 @@ textarea.input{min-height:78px;resize:vertical}
   });
   root.addEventListener('change', ev => {
     if (ev.target.dataset && ev.target.dataset.f === 'bairro') { state.checkout.bairro = ev.target.value; delete state.errors.bairro; render(false); }
+  });
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && state.install.open) A.installCancel();
   });
 
   render(false, '', false);
